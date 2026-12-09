@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user settings and root owner document for Max's First App.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional display name shown inside the user's own account panel."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "Preferred monochrome theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "theme", "createdAt", "updatedAt"]
+    },
+    "DailySettlement": {
+      "title": "DailySettlement",
+      "description": "Daily 9PM fasting settlement record keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["best", "second", "third", "worst", "social"]
+        },
+        "amount": {
+          "type": "number",
+          "enum": [20000, 10000, -10000, -20000, 0]
+        },
+        "companionMemo": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "dateKey", "grade", "amount", "companionMemo", "createdAt", "updatedAt"]
+    },
+    "CardioLog": {
+      "title": "CardioLog",
+      "description": "Individual cardio workout entry for a given date.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["treadmill", "incline", "stepmill", "outdoor"]
+        },
+        "minutes": {
+          "type": "number"
+        },
+        "speed": {
+          "type": "number"
+        },
+        "incline": {
+          "type": "number"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "dateKey", "kind", "minutes", "createdAt", "updatedAt"]
+    },
+    "WeightEntry": {
+      "title": "WeightEntry",
+      "description": "Weight training exercise log for a specific date and exercise.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "exerciseId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "weightKg": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "reps": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "sets": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "intensity": {
+          "type": "string",
+          "enum": ["low", "mid", "high"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "dateKey", "exerciseId", "checked", "weightKg", "reps", "sets", "intensity", "createdAt", "updatedAt"]
+    },
+    "CustomExercise": {
+      "title": "CustomExercise",
+      "description": "User-defined weight exercise item.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "group": {
+          "type": "string",
+          "enum": ["legs", "shoulders", "back", "chest"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "group", "name", "createdAt", "updatedAt"]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "Reward wishlist entry tracked against monthly savings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number"
+        },
+        "purchased": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "price", "purchased", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Root private profile document for each authenticated user."
+    },
+    "/users/{userId}/settlements/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailySettlement" },
+      "description": "Per-day 9PM fasting settlement entries."
+    },
+    "/users/{userId}/cardioLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CardioLog" },
+      "description": "Cardio workout sessions."
+    },
+    "/users/{userId}/weightEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/WeightEntry" },
+      "description": "Per-day weight training exercise entries."
+    },
+    "/users/{userId}/customExercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/CustomExercise" },
+      "description": "Custom weight exercises added by the user."
+    },
+    "/users/{userId}/wishlist/{itemId}": {
+      "schema": { "$ref": "#/entities/WishlistItem" },
+      "description": "Reward wishlist items for the user."
+    }
+  }
+}

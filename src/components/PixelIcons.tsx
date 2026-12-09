@@ -477,6 +477,31 @@ export const PixelDownload: React.FC<PixelIconProps> = ({ className = '', size =
   </svg>
 );
 
+/** 16x16 1-bit Pixel Dice icon (메뉴 랜덤 게임) */
+export const PixelDice: React.FC<PixelIconProps> = ({ className = '', size = 18 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="currentColor"
+    shapeRendering="crispEdges"
+    aria-hidden="true"
+    className={className}
+  >
+    {/* Outer frame */}
+    <rect x="2" y="2" width="12" height="1" />
+    <rect x="2" y="13" width="12" height="1" />
+    <rect x="2" y="2" width="1" height="12" />
+    <rect x="13" y="2" width="1" height="12" />
+    {/* Five pips */}
+    <rect x="4" y="4" width="2" height="2" />
+    <rect x="10" y="4" width="2" height="2" />
+    <rect x="7" y="7" width="2" height="2" />
+    <rect x="4" y="10" width="2" height="2" />
+    <rect x="10" y="10" width="2" height="2" />
+  </svg>
+);
+
 /** Render the matching 1-bit pixel icon for a SettlementGrade */
 export const GradePixelIcon: React.FC<{
   grade: SettlementGrade;

@@ -1,0 +1,305 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dk) {
+      return dk is string && dk.size() == 10 && dk.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'theme', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.theme in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGradeAmount(grade, amount) {
+      return (grade == 'best' && amount == 20000)
+        || (grade == 'second' && amount == 10000)
+        || (grade == 'third' && amount == -10000)
+        || (grade == 'worst' && amount == -20000)
+        || (grade == 'social' && amount == 0);
+    }
+
+    function isValidSettlement(data, dateKey) {
+      return data.keys().hasAll(['ownerId', 'dateKey', 'grade', 'amount', 'companionMemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dateKey', 'grade', 'amount', 'companionMemo', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidDateKey(data.dateKey)
+        && data.dateKey == dateKey
+        && data.grade in ['best', 'second', 'third', 'worst', 'social']
+        && data.amount is number
+        && isValidGradeAmount(data.grade, data.amount)
+        && data.companionMemo is string
+        && data.companionMemo.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidCardioLog(data) {
+      return data.keys().hasAll(['ownerId', 'dateKey', 'kind', 'minutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dateKey', 'kind', 'minutes', 'speed', 'incline', 'distance', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidDateKey(data.dateKey)
+        && data.kind in ['treadmill', 'incline', 'stepmill', 'outdoor']
+        && data.minutes is number
+        && data.minutes >= 1
+        && data.minutes <= 360
+        && isValidOptionalNumber(data, 'speed', 0, 100)
+        && isValidOptionalNumber(data, 'incline', 0, 60)
+        && isValidOptionalNumber(data, 'distance', 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeightEntry(data, entryId) {
+      return data.keys().hasAll(['ownerId', 'dateKey', 'exerciseId', 'checked', 'weightKg', 'reps', 'sets', 'intensity', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dateKey', 'exerciseId', 'checked', 'weightKg', 'reps', 'sets', 'intensity', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidDateKey(data.dateKey)
+        && data.exerciseId is string
+        && data.exerciseId.size() >= 1
+        && data.exerciseId.size() <= 80
+        && data.exerciseId.matches('^[a-zA-Z0-9_\\-]+$')
+        && entryId == data.dateKey + '__' + data.exerciseId
+        && data.checked is bool
+        && data.weightKg is string
+        && data.weightKg.size() <= 20
+        && data.reps is string
+        && data.reps.size() <= 20
+        && data.sets is string
+        && data.sets.size() <= 20
+        && data.intensity in ['low', 'mid', 'high']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomExercise(data) {
+      return data.keys().hasAll(['ownerId', 'group', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'group', 'name', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.group in ['legs', 'shoulders', 'back', 'chest']
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWishlistItem(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'price', 'purchased', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'price', 'purchased', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 60
+        && data.price is number
+        && data.price >= 0
+        && data.price <= 1000000000
+        && data.purchased is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Daily 9PM Settlements
+      match /settlements/{dateKey} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidDateKey(dateKey) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isValidSettlement(incoming(), dateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isValidSettlement(incoming(), dateKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['grade', 'amount', 'companionMemo', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidDateKey(dateKey) && parentUserExists(userId);
+      }
+
+      // Subcollection: Cardio Logs
+      match /cardioLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidCardioLog(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidCardioLog(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'minutes', 'speed', 'incline', 'distance', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId) && parentUserExists(userId);
+      }
+
+      // Subcollection: Weight Training Entries
+      match /weightEntries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidWeightEntry(incoming(), entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidWeightEntry(incoming(), entryId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().exerciseId == existing().exerciseId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['checked', 'weightKg', 'reps', 'sets', 'intensity', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(entryId) && parentUserExists(userId);
+      }
+
+      // Subcollection: Custom Weight Exercises
+      match /customExercises/{exerciseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(exerciseId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(exerciseId)
+          && isValidCustomExercise(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(exerciseId)
+          && isValidCustomExercise(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['group', 'name', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(exerciseId) && parentUserExists(userId);
+      }
+
+      // Subcollection: Reward Wishlist
+      match /wishlist/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidWishlistItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidWishlistItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['purchased', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'price', 'purchased', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+    }
+  }
+}

@@ -55,6 +55,31 @@ export function getMonthPrefix(year: number, monthIndex: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
 }
 
+export function getShortWeekday(dateKey: string): string {
+  const d = parseDateKey(dateKey);
+  return WEEKDAY_SUN_FIRST[d.getDay()];
+}
+
+/** Sunday-start week range (resets every Sunday) containing the given dateKey */
+export function getSundayWeekRange(dateKey: string): {
+  startKey: string;
+  endKey: string;
+  label: string;
+} {
+  const base = parseDateKey(dateKey);
+  const start = new Date(base);
+  start.setDate(base.getDate() - base.getDay()); // Back to Sunday (0)
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6); // Saturday (6)
+
+  const startKey = toDateKey(start);
+  const endKey = toDateKey(end);
+  const label = `${start.getMonth() + 1}.${String(start.getDate()).padStart(2, '0')}(일) ~ ${
+    end.getMonth() + 1
+  }.${String(end.getDate()).padStart(2, '0')}(토)`;
+  return { startKey, endKey, label };
+}
+
 /** Return 35 or 42 Sunday-start calendar cells for a 7-column Korean calendar */
 export function getSundayStartCalendarCells(
   year: number,

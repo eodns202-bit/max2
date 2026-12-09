@@ -6,14 +6,17 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   PixelCalendar,
   PixelClock9,
+  PixelClose,
   PixelContrast,
   PixelDumbbell,
+  PixelPerson,
   PixelPlusBox,
 } from './components/PixelIcons';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { TodaySettlementCard } from './components/TodaySettlementCard';
 import { WorkoutView } from './components/WorkoutView';
-import { computeMonthlySummary, useSettlementStore } from './hooks/useSettlementStore';
+import { useAuth } from './context/AuthContext';
+import { useSettlementStore } from './hooks/useSettlementStore';
 import {
   BottomTab,
   CARDIO_META,
@@ -36,29 +39,39 @@ export default function App() {
   useEffect(() => {
     document.title = "Max's First App";
   }, []);
+
+  const {
+    user,
+    authReady,
+    signingIn,
+    authError,
+    signInWithGoogle,
+    signOutUser,
+    clearAuthError,
+  } = useAuth();
+
   const {
     records,
     cardioLogs,
     weightLogs,
     weightDefaults,
     customExercises,
-    wishlist,
     theme,
+    localPendingCount,
     toggleTheme,
     saveSettlement,
     deleteSettlement,
     addCardioLog,
     deleteCardioLog,
     upsertWeightEntry,
+    flushPendingWeightWrites,
     addCustomExercise,
     deleteCustomExercise,
-    addWishlistItem,
-    toggleWishlistPurchased,
-    deleteWishlistItem,
+    uploadLocalRecordsToCloud,
     exportBackupJson,
     importBackupJson,
     clearAllRecords,
-  } = useSettlementStore();
+  } = useSettlementStore(user, authReady);
 
   const todayKey = getTodayKey();
   const todayDate = parseDateKey(todayKey);
@@ -107,25 +120,44 @@ export default function App() {
     return parts.join(' · ');
   }, [cardioLogs, weightLogs, todayKey]);
 
-  const currentMonthSummary = useMemo(
-    () =>
-      computeMonthlySummary(records, todayDate.getFullYear(), todayDate.getMonth()),
-    [records, todayDate]
-  );
-
   const activeTabMeta = BOTTOM_TABS.find((t) => t.id === activeTab)!;
 
   return (
     <div className="min-h-screen text-[#111111] dark:text-[#F2F1EC] flex flex-col">
       {/* Minimal Top Bar */}
       <header className="sticky top-0 z-30 h-[52px] bg-[#F4F3EF]/95 dark:bg-[#101010]/95 backdrop-blur-xs border-b-[1.5px] border-[#111111] dark:border-[#E8E7E2]">
-        <div className="max-w-2xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="max-w-2xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <span className="text-base font-bold font-mono-nums tracking-tight whitespace-nowrap shrink-0">
             {activeTabMeta.label}
           </span>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <PWAInstallButton variant="header" />
+
+            {authReady && (
+              user ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('extra')}
+                  aria-label="계정 설정 열기"
+                  className="min-h-[34px] max-w-[120px] px-2.5 inline-flex items-center gap-1.5 text-xs font-bold border border-[#111111] dark:border-[#E8E7E2] bg-white dark:bg-[#1A1A1A] rounded-lg hover:bg-[#111111] hover:text-white dark:hover:bg-[#F2F1EC] dark:hover:text-[#111111] transition-colors shrink-0"
+                >
+                  <PixelPerson size={13} className="shrink-0" />
+                  <span className="truncate">{user.displayName || '계정'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => void signInWithGoogle()}
+                  className="min-h-[34px] px-2.5 inline-flex items-center gap-1.5 text-xs font-bold border border-[#111111] dark:border-[#E8E7E2] bg-white dark:bg-[#1A1A1A] rounded-lg hover:bg-[#111111] hover:text-white dark:hover:bg-[#F2F1EC] dark:hover:text-[#111111] transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+                >
+                  <PixelPerson size={13} />
+                  <span>{signingIn ? '...' : '로그인'}</span>
+                </button>
+              )
+            )}
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -137,6 +169,23 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* Dismissible Auth Error Notice (when on non-+a tabs) */}
+      {authError && activeTab !== 'extra' && (
+        <div className="max-w-2xl mx-auto w-full px-4 sm:px-6 pt-3">
+          <div className="px-3.5 py-2.5 bg-white dark:bg-[#161616] border-[1.5px] border-[#111111] dark:border-[#E8E7E2] rounded-lg flex items-start justify-between gap-2 text-xs">
+            <span className="leading-relaxed">{authError}</span>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              aria-label="오류 닫기"
+              className="p-1 shrink-0 text-neutral-500 hover:text-[#111111] dark:hover:text-[#F2F1EC]"
+            >
+              <PixelClose size={13} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Single Focused Active Screen */}
       <main
@@ -179,6 +228,9 @@ export default function App() {
             todayKey={todayKey}
             selectedDateKey={selectedDateKey}
             records={records}
+            cardioLogs={cardioLogs}
+            weightLogs={weightLogs}
+            customExercises={customExercises}
             onShiftMonth={handleShiftMonth}
             onJumpCurrentMonth={handleJumpCurrentMonth}
             onSelectDate={(dk) => setSelectedDateKey(dk)}
@@ -197,17 +249,21 @@ export default function App() {
             onUpsertWeight={upsertWeightEntry}
             onAddCustomExercise={addCustomExercise}
             onDeleteCustomExercise={deleteCustomExercise}
+            onFinalizeWeights={flushPendingWeightWrites}
           />
         )}
 
         {activeTab === 'extra' && (
           <ExtraView
-            currentMonthTotal={currentMonthSummary.totalAmount}
-            wishlist={wishlist}
+            user={user}
+            authReady={authReady}
+            signingIn={signingIn}
+            authError={authError}
+            localPendingCount={localPendingCount}
+            onSignIn={signInWithGoogle}
+            onSignOut={signOutUser}
+            onUploadLocalToCloud={uploadLocalRecordsToCloud}
             theme={theme}
-            onAddWishlist={addWishlistItem}
-            onToggleWishlist={toggleWishlistPurchased}
-            onDeleteWishlist={deleteWishlistItem}
             onToggleTheme={toggleTheme}
             onExportJson={exportBackupJson}
             onImportJson={importBackupJson}
@@ -249,11 +305,14 @@ export default function App() {
       {/* Offline Status Banner */}
       <OfflineIndicator />
 
-      {/* Clicked Date Detail / Edit / Backfill Sheet */}
+      {/* Clicked Date Detail / Edit / Backfill Sheet (with Gym Cardio + Weight details) */}
       <DayDetailSheet
         dateKey={selectedDateKey}
         todayKey={todayKey}
         record={selectedDateKey ? records[selectedDateKey] : undefined}
+        cardioLogs={cardioLogs}
+        weightDayMap={selectedDateKey ? weightLogs[selectedDateKey] : undefined}
+        customExercises={customExercises}
         onClose={() => setSelectedDateKey(null)}
         onSave={handleSaveRecord}
         onDelete={deleteSettlement}

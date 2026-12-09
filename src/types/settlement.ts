@@ -167,7 +167,7 @@ export const GRADE_META: Record<SettlementGrade, GradeMeta> = {
   best: {
     grade: 'best',
     label: '최선',
-    condition: '운동 O + 저녁 단식 O',
+    condition: '운동 + 단식',
     amount: 20000,
     shortAmount: '+2만',
     cellClass:
@@ -179,7 +179,7 @@ export const GRADE_META: Record<SettlementGrade, GradeMeta> = {
   second: {
     grade: 'second',
     label: '차선',
-    condition: '운동 X + 저녁 단식 O',
+    condition: '운동 X + 단식',
     amount: 10000,
     shortAmount: '+1만',
     cellClass:
@@ -191,7 +191,7 @@ export const GRADE_META: Record<SettlementGrade, GradeMeta> = {
   third: {
     grade: 'third',
     label: '차악',
-    condition: '운동 O + 저녁 식사 O',
+    condition: '운동 + 단식 X',
     amount: -10000,
     shortAmount: '-1만',
     cellClass:
@@ -203,9 +203,9 @@ export const GRADE_META: Record<SettlementGrade, GradeMeta> = {
   worst: {
     grade: 'worst',
     label: '최악',
-    condition: '운동 X + 저녁 식사 O',
-    amount: -10000,
-    shortAmount: '-1만',
+    condition: '운동 X + 단식 X',
+    amount: -20000,
+    shortAmount: '-2만',
     cellClass:
       'pixel-hatch-dark text-white border-[#111111] dark:text-[#F2F1EC] dark:border-neutral-400',
     cellSubtleText: 'text-white/80 dark:text-neutral-300',

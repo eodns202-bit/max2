@@ -14,7 +14,11 @@ import {
   WeightIntensity,
   WeightLogsByDate,
 } from '../types/settlement';
-import { formatKoreanMonthDay } from '../utils/dateUtils';
+import {
+  formatKoreanMonthDay,
+  getShortWeekday,
+  getSundayWeekRange,
+} from '../utils/dateUtils';
 import { PixelCheck, PixelPlusBox, PixelTrash } from './PixelIcons';
 
 interface WorkoutViewProps {
@@ -39,6 +43,7 @@ interface WorkoutViewProps {
   ) => void;
   onAddCustomExercise: (group: MuscleGroup, name: string) => void;
   onDeleteCustomExercise: (id: string) => void;
+  onFinalizeWeights?: () => void;
 }
 
 const CARDIO_KINDS: CardioKind[] = ['treadmill', 'incline', 'stepmill', 'outdoor'];
@@ -55,6 +60,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
   onUpsertWeight,
   onAddCustomExercise,
   onDeleteCustomExercise,
+  onFinalizeWeights,
 }) => {
   const [section, setSection] = useState<'cardio' | 'weights'>('cardio');
   const [dateKey, setDateKey] = useState(todayKey);
@@ -96,21 +102,52 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     [allExercises, muscleGroup]
   );
 
+  const weekRange = useMemo(() => getSundayWeekRange(dateKey), [dateKey]);
+
+  const weeklyDoneDatesByExercise = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const [dk, dayMap] of Object.entries(weightLogs)) {
+      if (dk < weekRange.startKey || dk > weekRange.endKey) continue;
+      for (const [exId, entry] of Object.entries(dayMap)) {
+        if (!entry.checked) continue;
+        const list = map.get(exId) || [];
+        list.push(dk);
+        map.set(exId, list);
+      }
+    }
+    for (const [exId, dates] of map.entries()) {
+      dates.sort();
+      map.set(exId, dates);
+    }
+    return map;
+  }, [weightLogs, weekRange]);
+
   const groupCheckedCounts = useMemo(() => {
-    const counts: Record<MuscleGroup, { checked: number; total: number }> = {
-      legs: { checked: 0, total: 0 },
-      shoulders: { checked: 0, total: 0 },
-      back: { checked: 0, total: 0 },
-      chest: { checked: 0, total: 0 },
+    const counts: Record<
+      MuscleGroup,
+      { todayChecked: number; weeklyDone: number; total: number }
+    > = {
+      legs: { todayChecked: 0, weeklyDone: 0, total: 0 },
+      shoulders: { todayChecked: 0, weeklyDone: 0, total: 0 },
+      back: { todayChecked: 0, weeklyDone: 0, total: 0 },
+      chest: { todayChecked: 0, weeklyDone: 0, total: 0 },
     };
     for (const ex of allExercises) {
       counts[ex.group].total += 1;
       if (dayWeightMap[ex.id]?.checked) {
-        counts[ex.group].checked += 1;
+        counts[ex.group].todayChecked += 1;
+      }
+      if ((weeklyDoneDatesByExercise.get(ex.id)?.length || 0) > 0) {
+        counts[ex.group].weeklyDone += 1;
       }
     }
     return counts;
-  }, [allExercises, dayWeightMap]);
+  }, [allExercises, dayWeightMap, weeklyDoneDatesByExercise]);
+
+  const totalWeeklyDoneExercises = useMemo(
+    () => weeklyDoneDatesByExercise.size,
+    [weeklyDoneDatesByExercise]
+  );
 
   const totalCheckedWeightsForDay = useMemo(
     () => Object.values(dayWeightMap).filter((e) => e.checked).length,
@@ -177,6 +214,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       return;
     }
 
+    onFinalizeWeights?.();
     if (totalCheckedWeightsForDay === 0 && dayCardioCount === 0) {
       showNotice('체크된 운동 종목이 없습니다.');
       return;
@@ -201,8 +239,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       exerciseId: exId,
       checked: false,
       weightKg: def?.weightKg ?? '',
-      reps: def?.reps ?? '12',
-      sets: def?.sets ?? '4',
+      reps: def?.reps ?? '15',
+      sets: def?.sets ?? '3',
       intensity: def?.intensity ?? 'mid',
     };
   };
@@ -476,11 +514,22 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             aria-label="웨이트 체크리스트"
             className="bg-white dark:bg-[#161616] border-[1.5px] border-[#111111] dark:border-[#E8E7E2] rounded-xl analog-card overflow-hidden"
           >
+            {/* Weekly Reset Info Bar (Sunday Reset) */}
+            <div className="px-4 py-2.5 border-b border-dashed border-neutral-300 dark:border-neutral-700 bg-[#FAF9F5] dark:bg-[#1C1C1C] flex items-center justify-between gap-2 text-[11px] font-mono-nums">
+              <span className="font-semibold text-[#111111] dark:text-[#F2F1EC]">
+                이번 주 · {weekRange.label}
+              </span>
+              <span className="text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
+                주간 {totalWeeklyDoneExercises}종목 완료 (일 초기화)
+              </span>
+            </div>
+
             {/* 4 Major Muscle Group Tabs: 하체 / 어깨 / 등 / 가슴 */}
             <div className="p-3 sm:p-4 border-b border-[#111111] dark:border-[#E8E7E2] bg-[#FAF9F5] dark:bg-[#1C1C1C] grid grid-cols-4 gap-1.5">
               {MUSCLE_GROUPS.map((group) => {
                 const active = muscleGroup === group;
                 const stat = groupCheckedCounts[group];
+                const hasWeekly = stat.weeklyDone > 0;
                 return (
                   <button
                     key={group}
@@ -489,17 +538,19 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       setMuscleGroup(group);
                       setAddingCustom(false);
                     }}
-                    className={`min-h-[44px] px-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-colors whitespace-nowrap ${
+                    className={`min-h-[46px] px-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-[#111111] text-white border-[#111111] dark:bg-[#F2F1EC] dark:text-[#111111] dark:border-[#F2F1EC]'
-                        : 'bg-white dark:bg-[#141414] text-[#111111] dark:text-neutral-300 border-neutral-300 dark:border-neutral-700 hover:border-[#111111] dark:hover:border-[#E8E7E2]'
+                        : hasWeekly
+                          ? 'bg-[#EFECE5] dark:bg-[#222222] text-[#111111] dark:text-[#F2F1EC] border-[#111111]/60 dark:border-neutral-500 hover:border-[#111111] dark:hover:border-[#E8E7E2]'
+                          : 'bg-white dark:bg-[#141414] text-[#111111] dark:text-neutral-300 border-neutral-300 dark:border-neutral-700 hover:border-[#111111] dark:hover:border-[#E8E7E2]'
                     }`}
                   >
                     <span className="text-xs sm:text-sm font-bold leading-none">
                       {MUSCLE_GROUP_LABELS[group]}
                     </span>
-                    <span className="text-[10px] font-mono-nums opacity-70 leading-none">
-                      {stat.checked}/{stat.total}
+                    <span className="text-[10px] font-mono-nums opacity-75 leading-none">
+                      주 {stat.weeklyDone}/{stat.total}
                     </span>
                   </button>
                 );
@@ -511,14 +562,20 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               {groupExercises.map((ex) => {
                 const entry = getEntryForExercise(ex.id);
                 const isCustom = customIds.has(ex.id);
+                const weeklyDates = weeklyDoneDatesByExercise.get(ex.id) || [];
+                const doneEarlierThisWeek = weeklyDates.some((dk) => dk !== dateKey);
+                const doneAnyThisWeek = weeklyDates.length > 0;
+                const weeklyDayLabels = weeklyDates.map((dk) => getShortWeekday(dk)).join('·');
 
                 return (
                   <li
                     key={ex.id}
                     className={`px-4 sm:px-5 py-3.5 space-y-2.5 transition-colors ${
                       entry.checked
-                        ? 'bg-[#FAF9F5] dark:bg-[#1B1B1B]'
-                        : 'bg-white dark:bg-[#161616]'
+                        ? 'bg-[#FAF9F5] dark:bg-[#1B1B1B] border-l-[3px] border-l-[#111111] dark:border-l-[#F2F1EC]'
+                        : doneEarlierThisWeek
+                          ? 'bg-[#F1F0EB] dark:bg-[#1D1D1D] border-l-[3px] border-l-neutral-400 dark:border-l-neutral-500'
+                          : 'bg-white dark:bg-[#161616]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -534,32 +591,58 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                           className={`w-6 h-6 rounded-sm border-[1.5px] border-[#111111] dark:border-[#E8E7E2] flex items-center justify-center shrink-0 transition-colors ${
                             entry.checked
                               ? 'bg-[#111111] text-white dark:bg-[#F2F1EC] dark:text-[#111111]'
-                              : 'bg-white dark:bg-[#111111]'
+                              : doneEarlierThisWeek
+                                ? 'bg-[#E3E1DA] dark:bg-[#2A2A2A] text-[#111111] dark:text-[#F2F1EC]'
+                                : 'bg-white dark:bg-[#111111]'
                           }`}
                         >
-                          {entry.checked && <PixelCheck size={16} />}
+                          {entry.checked ? (
+                            <PixelCheck size={16} />
+                          ) : doneEarlierThisWeek ? (
+                            <span className="w-2.5 h-2.5 bg-[#111111]/60 dark:bg-[#F2F1EC]/70" />
+                          ) : null}
                         </span>
                         <span
                           className={`text-sm sm:text-[15px] font-bold truncate ${
                             entry.checked
                               ? 'text-[#111111] dark:text-[#F2F1EC]'
-                              : 'text-neutral-800 dark:text-neutral-200'
+                              : doneEarlierThisWeek
+                                ? 'line-through text-neutral-500 dark:text-neutral-400'
+                                : 'text-neutral-900 dark:text-neutral-100'
                           }`}
                         >
                           {ex.name}
                         </span>
                       </button>
 
-                      {isCustom && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteCustomExercise(ex.id)}
-                          aria-label={`${ex.name} 삭제`}
-                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-neutral-400 hover:text-[#111111] dark:hover:text-[#F2F1EC]"
-                        >
-                          <PixelTrash size={13} />
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {doneAnyThisWeek && (
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-mono-nums font-bold rounded-xs border whitespace-nowrap ${
+                              entry.checked
+                                ? 'bg-[#111111] text-white border-[#111111] dark:bg-[#F2F1EC] dark:text-[#111111] dark:border-[#F2F1EC]'
+                                : 'bg-white dark:bg-[#141414] text-[#111111] dark:text-[#E8E7E2] border-dashed border-[#111111] dark:border-neutral-400'
+                            }`}
+                          >
+                            {entry.checked
+                              ? weeklyDates.length > 1
+                                ? `이번 주 ${weeklyDates.length}회 · ${weeklyDayLabels}`
+                                : `완료 · ${weeklyDayLabels}`
+                              : `주간 완료 · ${weeklyDayLabels}`}
+                          </span>
+                        )}
+
+                        {isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCustomExercise(ex.id)}
+                            aria-label={`${ex.name} 삭제`}
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-neutral-400 hover:text-[#111111] dark:hover:text-[#F2F1EC]"
+                          >
+                            <PixelTrash size={13} />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* 중량 / 횟수*세트 / 강도 */}

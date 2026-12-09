@@ -136,7 +136,7 @@ export const TwoStepSettlementFlow: React.FC<TwoStepSettlementFlowProps> = ({
     );
   }
 
-  // Solo: Pure 2x2 icon-only square grid
+  // Solo: 2x2 grid with pixel icon, signed amount, and condition
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -157,18 +157,38 @@ export const TwoStepSettlementFlow: React.FC<TwoStepSettlementFlowProps> = ({
       >
         {SOLO_GRADES.map((gradeKey) => {
           const meta = GRADE_META[gradeKey];
+          const signedAmount =
+            meta.amount > 0
+              ? `+${meta.amount.toLocaleString('ko-KR')}`
+              : `-${Math.abs(meta.amount).toLocaleString('ko-KR')}`;
+
           return (
             <button
               key={gradeKey}
               type="button"
               onClick={() => onSelect(gradeKey)}
-              aria-label={`${meta.label} (${meta.condition})`}
-              title={`${meta.label} · ${meta.condition}`}
-              className={`w-full ${
-                heroSplit ? 'aspect-square' : 'aspect-square max-h-[150px]'
-              } rounded-xl border-[1.5px] border-[#111111] dark:border-[#E8E7E2] bg-white dark:bg-[#161616] hover:bg-[#111111] hover:text-white dark:hover:bg-[#F2F1EC] dark:hover:text-[#111111] analog-card active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] dark:focus-visible:ring-[#F2F1EC]`}
+              aria-label={`${signedAmount} / ${meta.condition}`}
+              className={`group w-full ${
+                heroSplit ? 'aspect-square p-4 sm:p-5' : 'aspect-square max-h-[155px] p-3.5'
+              } rounded-xl border-[1.5px] border-[#111111] dark:border-[#E8E7E2] bg-white dark:bg-[#161616] hover:bg-[#111111] hover:text-white dark:hover:bg-[#F2F1EC] dark:hover:text-[#111111] analog-card active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all flex flex-col items-center justify-center gap-2.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] dark:focus-visible:ring-[#F2F1EC]`}
             >
-              <GradePixelIcon grade={gradeKey} size={heroSplit ? 44 : 32} />
+              <GradePixelIcon grade={gradeKey} size={heroSplit ? 38 : 28} />
+              <div className="space-y-0.5">
+                <p
+                  className={`${
+                    heroSplit ? 'text-base sm:text-lg' : 'text-sm'
+                  } font-bold font-mono-nums leading-tight`}
+                >
+                  {signedAmount}
+                </p>
+                <p
+                  className={`${
+                    heroSplit ? 'text-xs sm:text-[13px]' : 'text-[11px]'
+                  } font-medium opacity-75 leading-tight whitespace-nowrap`}
+                >
+                  {meta.condition}
+                </p>
+              </div>
             </button>
           );
         })}

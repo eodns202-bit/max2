@@ -1182,6 +1182,7 @@ export function useSettlementStore(user: User | null, authReady: boolean) {
     wishlist: activeState.wishlist,
     theme: activeState.theme,
     isCloudMode,
+    profileReady: Boolean(uid && profileReadyUid === uid),
     cloudLoading,
     localPendingCount,
     toggleTheme,

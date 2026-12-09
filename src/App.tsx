@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DayDetailSheet } from './components/DayDetailSheet';
 import { ExtraView } from './components/ExtraView';
+import { MoneyView } from './components/MoneyView';
 import { MonthlyDashboardCalendar } from './components/MonthlyDashboardCalendar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import {
@@ -9,6 +10,7 @@ import {
   PixelClose,
   PixelContrast,
   PixelDumbbell,
+  PixelMoneyBag,
   PixelPerson,
   PixelPlusBox,
 } from './components/PixelIcons';
@@ -16,6 +18,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { TodaySettlementCard } from './components/TodaySettlementCard';
 import { WorkoutView } from './components/WorkoutView';
 import { useAuth } from './context/AuthContext';
+import { useExpenseStore } from './hooks/useExpenseStore';
 import { useSettlementStore } from './hooks/useSettlementStore';
 import {
   BottomTab,
@@ -32,6 +35,7 @@ const BOTTOM_TABS: {
   { id: 'today', label: 'Today', renderIcon: (s) => <PixelClock9 size={s} /> },
   { id: 'records', label: 'Log', renderIcon: (s) => <PixelCalendar size={s} /> },
   { id: 'workout', label: 'Gym', renderIcon: (s) => <PixelDumbbell size={s} /> },
+  { id: 'money', label: 'Money', renderIcon: (s) => <PixelMoneyBag size={s} /> },
   { id: 'extra', label: '+a', renderIcon: (s) => <PixelPlusBox size={s} /> },
 ];
 
@@ -45,7 +49,10 @@ export default function App() {
     authReady,
     signingIn,
     authError,
+    sheetsAccessToken,
     signInWithGoogle,
+    connectGoogleSheets,
+    clearSheetsAccessToken,
     signOutUser,
     clearAuthError,
   } = useAuth();
@@ -57,6 +64,7 @@ export default function App() {
     weightDefaults,
     customExercises,
     theme,
+    profileReady,
     localPendingCount,
     toggleTheme,
     saveSettlement,
@@ -72,6 +80,22 @@ export default function App() {
     importBackupJson,
     clearAllRecords,
   } = useSettlementStore(user, authReady);
+
+  const {
+    variableExpenses,
+    fixedTemplates,
+    fixedEntries,
+    needs2612CloudSync,
+    syncSpreadsheet2612ToCloud,
+    applyParsedSpreadsheetImport,
+    addVariableExpense,
+    updateVariableExpense,
+    deleteVariableExpense,
+    addFixedTemplate,
+    updateFixedTemplate,
+    deleteFixedTemplate,
+    saveMonthlyFixedEntries,
+  } = useExpenseStore(user, authReady, profileReady);
 
   const todayKey = getTodayKey();
   const todayDate = parseDateKey(todayKey);
@@ -253,6 +277,29 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'money' && (
+          <MoneyView
+            todayKey={todayKey}
+            variableExpenses={variableExpenses}
+            fixedTemplates={fixedTemplates}
+            fixedEntries={fixedEntries}
+            needs2612CloudSync={needs2612CloudSync}
+            sheetsAccessToken={sheetsAccessToken}
+            signingIn={signingIn}
+            onConnectGoogleSheets={connectGoogleSheets}
+            onClearSheetsToken={clearSheetsAccessToken}
+            onSyncSpreadsheet2612={syncSpreadsheet2612ToCloud}
+            onApplyLiveSheetImport={applyParsedSpreadsheetImport}
+            onAddVariableExpense={addVariableExpense}
+            onUpdateVariableExpense={updateVariableExpense}
+            onDeleteVariableExpense={deleteVariableExpense}
+            onAddFixedTemplate={addFixedTemplate}
+            onUpdateFixedTemplate={updateFixedTemplate}
+            onDeleteFixedTemplate={deleteFixedTemplate}
+            onSaveMonthlyFixedEntries={saveMonthlyFixedEntries}
+          />
+        )}
+
         {activeTab === 'extra' && (
           <ExtraView
             user={user}
@@ -260,7 +307,9 @@ export default function App() {
             signingIn={signingIn}
             authError={authError}
             localPendingCount={localPendingCount}
-            onSignIn={signInWithGoogle}
+            onSignIn={async () => {
+              await signInWithGoogle();
+            }}
             onSignOut={signOutUser}
             onUploadLocalToCloud={uploadLocalRecordsToCloud}
             theme={theme}
@@ -272,12 +321,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Fixed Bottom 4-Tab Navigation: Today / Log / Gym / +a */}
+      {/* Fixed Bottom 5-Tab Navigation: Today / Log / Gym / Money / +a */}
       <nav
         aria-label="하단 탭 메뉴"
         className="fixed bottom-0 left-0 right-0 z-40 h-[58px] bg-[#F4F3EF]/95 dark:bg-[#101010]/95 backdrop-blur-xs border-t-[1.5px] border-[#111111] dark:border-[#E8E7E2]"
       >
-        <div className="max-w-2xl mx-auto h-full px-2 grid grid-cols-4 gap-1 items-center">
+        <div className="max-w-2xl mx-auto h-full px-2 grid grid-cols-5 gap-1 items-center">
           {BOTTOM_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -292,7 +341,7 @@ export default function App() {
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-[#111111] dark:hover:text-[#F2F1EC] hover:bg-black/5 dark:hover:bg-white/5'
                 }`}
               >
-                {tab.renderIcon(17)}
+                {tab.renderIcon(20)}
                 <span className="text-[11px] font-mono-nums font-bold leading-none whitespace-nowrap">
                   {tab.label}
                 </span>

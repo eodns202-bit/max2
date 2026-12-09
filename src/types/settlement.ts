@@ -1,6 +1,6 @@
 export type SettlementGrade = 'best' | 'second' | 'third' | 'worst' | 'social';
 
-export type BottomTab = 'today' | 'records' | 'workout' | 'extra';
+export type BottomTab = 'today' | 'records' | 'workout' | 'money' | 'extra';
 
 export type CardioKind = 'treadmill' | 'incline' | 'stepmill' | 'outdoor';
 

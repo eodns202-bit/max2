@@ -1,13 +1,26 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
+
+// Strict in-memory OAuth access token cache (never stored in localStorage/sessionStorage)
+let cachedSheetsAccessToken: string | null = null;
+let isSigningIn = false;
 
 interface AuthContextValue {
   user: User | null;
   authReady: boolean;
   signingIn: boolean;
   authError: string | null;
-  signInWithGoogle: () => Promise<void>;
+  sheetsAccessToken: string | null;
+  signInWithGoogle: () => Promise<string | null>;
+  connectGoogleSheets: () => Promise<string | null>;
+  clearSheetsAccessToken: () => void;
   signOutUser: () => Promise<void>;
   clearAuthError: () => void;
 }
@@ -21,20 +34,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [sheetsAccessToken, setSheetsAccessToken] = useState<string | null>(
+    cachedSheetsAccessToken
+  );
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
+      if (!nextUser) {
+        cachedSheetsAccessToken = null;
+        setSheetsAccessToken(null);
+      } else if (!isSigningIn && cachedSheetsAccessToken) {
+        setSheetsAccessToken(cachedSheetsAccessToken);
+      }
       setAuthReady(true);
     });
     return unsubscribe;
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const runGooglePopup = useCallback(async (forceConsent = false): Promise<string | null> => {
     setAuthError(null);
     setSigningIn(true);
+    isSigningIn = true;
     try {
-      await signInWithPopup(auth, googleProvider);
+      const provider = new GoogleAuthProvider();
+      provider.addScope('https://www.googleapis.com/auth/spreadsheets');
+      if (forceConsent) {
+        provider.setCustomParameters({ prompt: 'select_account' });
+      }
+      const result = await signInWithPopup(auth, forceConsent ? provider : googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      const token = credential?.accessToken ?? null;
+      cachedSheetsAccessToken = token;
+      setSheetsAccessToken(token);
+      return token;
     } catch (error: unknown) {
       const code =
         typeof error === 'object' && error !== null && 'code' in error
@@ -51,15 +84,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         setAuthError('Google 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       }
+      return null;
     } finally {
+      isSigningIn = false;
       setSigningIn(false);
     }
+  }, []);
+
+  const signInWithGoogle = useCallback(() => runGooglePopup(false), [runGooglePopup]);
+  const connectGoogleSheets = useCallback(() => runGooglePopup(true), [runGooglePopup]);
+
+  const clearSheetsAccessToken = useCallback(() => {
+    cachedSheetsAccessToken = null;
+    setSheetsAccessToken(null);
   }, []);
 
   const signOutUser = useCallback(async () => {
     setAuthError(null);
     try {
       await signOut(auth);
+      cachedSheetsAccessToken = null;
+      setSheetsAccessToken(null);
     } catch {
       setAuthError('로그아웃에 실패했습니다.');
     }
@@ -74,7 +119,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         authReady,
         signingIn,
         authError,
+        sheetsAccessToken,
         signInWithGoogle,
+        connectGoogleSheets,
+        clearSheetsAccessToken,
         signOutUser,
         clearAuthError,
       }}

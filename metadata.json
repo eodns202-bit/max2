@@ -1,0 +1,6 @@
+{
+  "name": "Max's First App",
+  "description": "공복관리 어플",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

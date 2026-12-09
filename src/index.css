@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-color: #f4f3ef;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.08) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .dark body {
+    background-color: #101010;
+    background-image: radial-gradient(rgba(244, 243, 239, 0.08) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}
+
+.font-mono-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Analog 1-bit monochrome halftone & hatching patterns for calendar cells */
+.pixel-dither-light {
+  background-color: #efeee9;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.22) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+.dark .pixel-dither-light {
+  background-color: #202020;
+  background-image: radial-gradient(rgba(244, 243, 239, 0.22) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+.pixel-hatch-dark {
+  background-color: #262626;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.14) 0px,
+    rgba(255, 255, 255, 0.14) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.dark .pixel-hatch-dark {
+  background-color: #2b2b2b;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.2) 0px,
+    rgba(255, 255, 255, 0.2) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+/* Crisp offset analog print shadow */
+.analog-card {
+  box-shadow: 3px 3px 0px 0px #111111;
+}
+
+.dark .analog-card {
+  box-shadow: 3px 3px 0px 0px #e8e7e2;
+}
+
+.analog-btn-shadow {
+  box-shadow: 2px 2px 0px 0px #111111;
+}
+
+.dark .analog-btn-shadow {
+  box-shadow: 2px 2px 0px 0px #e8e7e2;
+}
+
+.analog-btn-shadow:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px 0px #111111;
+}
+
+.dark .analog-btn-shadow:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px 0px #e8e7e2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

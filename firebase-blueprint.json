@@ -89,7 +89,7 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["treadmill", "incline", "stepmill", "outdoor"]
+          "enum": ["treadmill", "incline", "stepmill", "cycle", "outdoor"]
         },
         "minutes": {
           "type": "number"

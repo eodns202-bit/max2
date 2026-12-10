@@ -46,7 +46,7 @@ interface WorkoutViewProps {
   onFinalizeWeights?: () => void;
 }
 
-const CARDIO_KINDS: CardioKind[] = ['treadmill', 'incline', 'stepmill', 'outdoor'];
+const CARDIO_KINDS: CardioKind[] = ['treadmill', 'incline', 'stepmill', 'cycle', 'outdoor'];
 const INTENSITIES: WeightIntensity[] = ['low', 'mid', 'high'];
 
 export const WorkoutView: React.FC<WorkoutViewProps> = ({
@@ -327,8 +327,8 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             aria-label="유산소 입력"
             className="bg-white dark:bg-[#161616] border-[1.5px] border-[#111111] dark:border-[#E8E7E2] rounded-xl analog-card p-5 space-y-5"
           >
-            {/* 4 Cardio Mode Buttons */}
-            <div className="grid grid-cols-4 gap-1.5">
+            {/* 5 Cardio Mode Buttons */}
+            <div className="grid grid-cols-5 gap-1">
               {CARDIO_KINDS.map((kind) => {
                 const active = cardioKind === kind;
                 return (
@@ -341,7 +341,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                       setIncline('');
                       setDistance('');
                     }}
-                    className={`min-h-[42px] px-1 text-xs sm:text-sm font-bold rounded-lg border transition-colors whitespace-nowrap ${
+                    className={`min-h-[42px] px-0.5 text-[11px] sm:text-xs font-bold rounded-lg border transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-[#111111] text-white border-[#111111] dark:bg-[#F2F1EC] dark:text-[#111111] dark:border-[#F2F1EC]'
                         : 'bg-[#FAF9F5] dark:bg-[#111111] text-[#111111] dark:text-neutral-300 border-neutral-300 dark:border-neutral-700 hover:border-[#111111] dark:hover:border-[#E8E7E2]'
@@ -357,7 +357,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             <form onSubmit={handleCardioSubmit} className="space-y-4">
               <div
                 className={`grid gap-3 ${
-                  cardioKind === 'stepmill' ? 'grid-cols-2' : 'grid-cols-3'
+                  !activeCardioMeta.hasIncline && !activeCardioMeta.hasDistance
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
                 }`}
               >
                 {activeCardioMeta.hasIncline && (
@@ -396,7 +398,9 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                     min="0"
                     value={speed}
                     onChange={(e) => setSpeed(e.target.value)}
-                    placeholder={cardioKind === 'stepmill' ? '8' : '6.0'}
+                    placeholder={
+                      cardioKind === 'stepmill' ? '8' : cardioKind === 'cycle' ? '20' : '6.0'
+                    }
                     className="w-full h-11 px-3 text-sm font-mono-nums font-bold bg-[#FAF9F5] dark:bg-[#111111] border-[1.5px] border-[#111111] dark:border-[#E8E7E2] rounded-lg text-[#111111] dark:text-[#F2F1EC] placeholder:text-neutral-400 focus:outline-none"
                   />
                 </div>

@@ -95,7 +95,7 @@ service cloud.firestore {
         && data.ownerId == request.auth.uid
         && isValidId(data.ownerId)
         && isValidDateKey(data.dateKey)
-        && data.kind in ['treadmill', 'incline', 'stepmill', 'outdoor']
+        && data.kind in ['treadmill', 'incline', 'stepmill', 'cycle', 'outdoor']
         && data.minutes is number
         && data.minutes >= 1
         && data.minutes <= 360

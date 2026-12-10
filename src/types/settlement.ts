@@ -2,7 +2,7 @@ export type SettlementGrade = 'best' | 'second' | 'third' | 'worst' | 'social';
 
 export type BottomTab = 'today' | 'records' | 'workout' | 'money' | 'extra';
 
-export type CardioKind = 'treadmill' | 'incline' | 'stepmill' | 'outdoor';
+export type CardioKind = 'treadmill' | 'incline' | 'stepmill' | 'cycle' | 'outdoor';
 
 export interface CardioLog {
   id: string;
@@ -43,6 +43,13 @@ export const CARDIO_META: Record<
     label: '스텝밀',
     speedLabel: '속도',
     speedUnit: 'Lv',
+    hasIncline: false,
+    hasDistance: false,
+  },
+  cycle: {
+    label: '사이클',
+    speedLabel: '속도',
+    speedUnit: 'km/h',
     hasIncline: false,
     hasDistance: false,
   },
